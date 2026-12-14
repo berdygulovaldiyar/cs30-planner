@@ -256,6 +256,8 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
           class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] border bg-white text-indigo-700 border-indigo-300 hover:bg-indigo-50">♻ Re-plan</button>
         <button onclick="openTools('compare')" class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] border bg-white text-slate-700 border-slate-300 hover:bg-slate-50">⚖ Compare</button>
         <button onclick="setUiMode('v2')" class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] bg-indigo-600 text-white hover:bg-indigo-700">✦ New interface</button>
+        <button onclick="pxOpenShare()" class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] bg-slate-100 text-slate-700 hover:bg-slate-200">🔗 Share</button>
+        <button onclick="pxOpenProgress()" class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] bg-slate-100 text-slate-700 hover:bg-slate-200">🎓 Progress</button>
         <button id="px-theme-btn" onclick="pxCycleTheme()" class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] border bg-white text-slate-700 border-slate-300 hover:bg-slate-50">◐ Auto</button>
         <button onclick="openTools('export')" class="px-tap px-2.5 py-1.5 rounded-lg font-bold text-[11px] bg-slate-900 text-white hover:bg-slate-800">⇪ Share &amp; export</button>
       </div>
@@ -930,8 +932,8 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
       for (let i = 1; i < list.length; i++) {
         const a = list[i - 1], b = list[i];
         // NU's 10-minute breaks cover moves inside the main campus; flag online<->campus and trips to/from C3
-        const far = x => x === 'Online' || x === 'C3';
-        if (b.start - a.end <= 15 && a.bld && b.bld && a.bld !== b.bld && (far(a.bld) || far(b.bld))) out.push({ a, b, gap: b.start - a.end });
+        const far = x => x === 'Online';
+        if (b.start - a.end <= 15 && a.bld && b.bld && a.bld !== b.bld && (far(a.bld) || far(b.bld) || pxWalk(a.bld, b.bld) >= PX11_FAR)) out.push({ a, b, gap: b.start - a.end });
       }
       return out;
     };
@@ -961,7 +963,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
           <div class="text-slate-500 font-mono">${fmtMin(first)}–${fmtMin(last)}</div>
           ${gap >= 60 ? `<div class="text-slate-500">gap ${fmtGap(gap)}</div>` : ''}
           ${flags.length ? `<div class="text-amber-800 lg:hidden">${esc(flags.filter(f => f[0] !== '🏃').map(f => f[1]).join(' · '))}</div>` : ''}
-          ${moves.length ? `<div class="text-amber-800 font-semibold">${moves.length} tight switch${moves.length > 1 ? 'es' : ''} (online/C3)</div>` : ''}
+          ${moves.length ? `<div class="text-amber-800 font-semibold">${moves.length} tight switch${moves.length > 1 ? 'es' : ''} (far walk or online)</div>` : ''}
         </div>`;
       }).join('')}</div>`;
     }
@@ -970,7 +972,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
       { k: 'lunch', label: 'Lunch 12–14', on: 'bg-orange-500 text-white border-orange-500', tip: 'Keep at least 50 free minutes between 12:00 and 14:00' },
       { k: 'maxDay', label: 'Max 5h/day', on: 'bg-rose-600 text-white border-rose-600', tip: 'Avoid days with more than 5 hours of class' },
       { k: 'freeDay', label: 'Keep a free day', on: 'bg-teal-600 text-white border-teal-600', tip: 'Keep at least one weekday with no classes' },
-      { k: 'noRush', label: 'No tight switches', on: 'bg-sky-600 text-white border-sky-600', tip: 'Avoid going online <-> campus or to/from C3 with only a short break' }
+      { k: 'noRush', label: 'No tight switches', on: 'bg-sky-600 text-white border-sky-600', tip: 'Avoid a short break between far-apart buildings, C3, or online and campus' }
     ];
     function pxPrefPills() {
       return PX_PREF_PILLS.map(p => `<button onclick="togglePref('${p.k}')" title="${esc(p.tip)}" class="px-2 py-0.5 rounded-full border ${prefs[p.k] ? p.on : 'bg-white text-slate-600 border-slate-300'}">${p.label}</button>`).join('');
@@ -1000,7 +1002,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
           const mine = sec.sessions.filter(s => s.days.includes(d)).map(s => ({ cid, start: s.start, end: s.end, bld: ldBuildingFor(sec.room, d) }));
           return ldMoves([...(days[d] || []), ...mine].sort((a, b) => a.start - b.start)).some(m => m.a.cid === cid || m.b.cid === cid);
         });
-        if (rush) { res.delta -= 15; res.notes.push('Tight online/C3 switch'); }
+        if (rush) { res.delta -= 15; res.notes.push('Tight switch between buildings'); }
       }
       return res;
     }
@@ -2076,7 +2078,9 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
           <div class="grid grid-cols-2 gap-2">
             <button onclick="v2Wizard(1)" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Edit what I've taken</button>
             <button onclick="v2Close();openTools('compare')" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Compare plans</button>
-            <button onclick="v2Close();openTools('export')" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Share &amp; export</button>
+            <button onclick="pxOpenShare()" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Share link / QR</button>
+            <button onclick="pxOpenProgress()" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Degree progress</button>
+            <button onclick="v2Close();openTools('export')" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Export files</button>
             <button onclick="v2Close();v2Replan()" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Re-plan sections</button>
           </div>
         </div>`;
@@ -2088,7 +2092,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
       if (!open) { box.classList.add('hidden'); box.innerHTML = ''; document.documentElement.classList.remove('v2-locked'); return; }
       const inner = box.querySelector('.v2-panel .flex-1.overflow-y-auto');
       const keep = inner ? inner.scrollTop : 0;
-      const viewKey = v2.sheet || 'w' + v2.wizard + (v2.me ? 'me' : '') + (v2.solve ? 'solve' : '');
+      const viewKey = v2.sheet || 'w' + v2.wizard + (v2.me ? 'me' + v2.me : '') + (v2.solve ? 'solve' : '');
       const sameView = box.dataset.view === viewKey;
       box.dataset.view = viewKey;
       box.classList.remove('hidden');
@@ -2180,6 +2184,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
         ${card('Degree progress', `<div class="px-4 pb-4 space-y-3">
             <div class="h-3 rounded-full bg-slate-200 overflow-hidden flex"><span class="bg-emerald-500" style="width:${dTot.done / Math.max(1, dTot.total) * 100}%"></span><span class="bg-indigo-400" style="width:${dTot.plan / Math.max(1, dTot.total) * 100}%"></span></div>
             <div class="text-sm text-slate-600">${dTot.done} done · ${dTot.plan} in this plan · ${dTot.total - dTot.done - dTot.plan} ECTS to go</div>
+            ${(() => { const u = px11Unlocks(); const n = u.eligible.filter(c => !getReg()[c.id]).length; return `<button onclick="pxOpenProgress()" class="${v2Btn('h-11 w-full bg-indigo-50 text-indigo-700')}">What's left${n ? ` · ${n} course${n > 1 ? 's' : ''} you can take now` : ''}</button>`; })()}
             <details class="rounded-2xl border border-slate-200"><summary class="cursor-pointer p-3 text-sm font-semibold text-slate-700">Full breakdown</summary><div class="p-3 pt-0 v2-mirror">${degreeHtml}</div></details>
           </div>`, `<button onclick="v2Wizard(2)" class="text-sm font-semibold text-indigo-600 px-2 v2-tap">Edit what I've taken</button>`)}
       </div>`;
@@ -2324,7 +2329,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
       const copyBtn = (cid, sid) => `<button onclick="v2CopySec('${esc(cid)} ${esc(sid)}')" class="v2-tap shrink-0 h-9 px-3 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">Copy</button>`;
       return `<div class="space-y-3">
         <div class="rounded-3xl bg-white border border-slate-200 p-4 flex items-center gap-3">
-          <div class="flex-1"><div class="font-extrabold text-slate-900">${nDone} of ${sorted.length} registered</div><div class="text-xs text-slate-500">Plan ${activePlan} · ${getTotalCredits()} ECTS · register top to bottom</div>
+          <div class="flex-1"><div class="font-extrabold text-slate-900">${nDone} of ${sorted.length} registered</div><div class="text-xs text-slate-500">Plan ${activePlan} · ${getTotalCredits()} ECTS · register top to bottom · ★ marks your backup</div>
             <div class="h-2 rounded-full bg-slate-200 mt-2 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${nDone / sorted.length * 100}%"></div></div></div>
           <div class="flex flex-col gap-1.5">
             <button onclick="pxCopy(regSheetText());v2Toast('Copied the whole registration sheet')" class="v2-tap h-9 px-3 rounded-lg bg-slate-900 text-white text-xs font-bold">Copy all</button>
@@ -2345,8 +2350,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
               ${!cur ? `<div class="flex items-center gap-3"><span class="flex-1 text-sm font-semibold text-amber-800">No section picked yet</span><button onclick="v2Open('${esc(x.c.id)}')" class="v2-tap shrink-0 h-9 px-3 rounded-lg bg-amber-500 text-white text-xs font-bold">Pick</button></div>` : ''}
               ${cur && pxClashes().some(cl => (cl.a.cid === x.c.id && cl.a.sid === cur.id) || (cl.b.cid === x.c.id && cl.b.sid === cur.id)) ? `<div class="flex items-center gap-2"><span class="flex-1 text-xs font-semibold text-rose-700">⚠ This section clashes with another course in your plan</span><button onclick="v2Solve()" class="v2-tap shrink-0 h-8 px-3 rounded-lg bg-rose-600 text-white text-xs font-bold">Fix</button></div>` : ''}
               ${cur ? `<div class="flex items-center gap-3"><span class="w-16 shrink-0 whitespace-nowrap text-xs font-bold text-indigo-600">1st choice</span><div class="flex-1 min-w-0"><div class="font-bold text-slate-900">${esc(cur.id)} <span class="font-normal text-sm text-slate-600">${esc(v2Times(cur))}</span></div><div class="text-xs text-slate-500 truncate">${esc(cur.inst || 'TBA')}</div></div>${copyBtn(x.c.id, cur.id)}</div>` : ''}
-              ${alts.slice(0, 2).map((s, i) => `<div class="flex items-center gap-3"><span class="w-16 shrink-0 whitespace-nowrap text-xs font-bold text-slate-400">Backup ${i + 1}</span><div class="flex-1 min-w-0"><div class="font-semibold text-slate-700">${esc(s.id)} <span class="font-normal text-sm text-slate-500">${esc(v2Times(s))}</span></div><div class="text-xs text-slate-500 truncate">${esc(s.inst || 'TBA')}</div></div>${copyBtn(x.c.id, s.id)}</div>`).join('')}
-              ${!alts.length && comp.sections.length > 1 ? '<div class="text-xs font-semibold text-rose-700">No backup fits the rest of your plan</div>' : ''}
+              ${pxBkRowsHtml(x.c, comp, cur, alts, copyBtn)}
             </div>`).join('')}</div>`}
           </div>`;
         }).join('')}
@@ -2369,7 +2373,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
           <span class="px-2.5 h-9 inline-flex items-center rounded-full text-xs font-bold ${tot < MIN_CREDITS ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-800'}">${tot} ECTS</span>
           <span class="hidden sm:inline-flex px-2.5 h-9 items-center rounded-full text-xs font-bold ${mandDone ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700'}">${esc(mand)}</span>
           <button onclick="openTools('compare')" class="hidden lg:inline-flex ${v2Btn('h-9 bg-slate-100 text-slate-700 text-xs')}">Compare</button>
-          <button onclick="openTools('export')" class="hidden lg:inline-flex ${v2Btn('h-9 bg-slate-100 text-slate-700 text-xs')}">Share</button>
+          <button onclick="pxOpenShare()" aria-label="Share plan" title="Share this plan" class="${v2Btn('h-9 w-9 px-0 lg:w-auto lg:px-3 bg-slate-100 text-slate-700 text-xs')}"><svg aria-hidden="true" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span class="hidden lg:inline">Share</span></button>
           <button onclick="v2SetTheme({ auto: 'dark', dark: 'light', light: 'auto' }[pxThemeMode])" title="Theme: ${pxThemeMode}" class="hidden lg:inline-flex ${v2Btn('h-9 bg-slate-100 text-slate-700 text-xs')}">${{ auto: '◐ Auto', light: '☀ Light', dark: '☾ Dark' }[pxThemeMode]}</button>
           <button onclick="v2.me=true;v2.sheet=null;v2.wizard=0;v2.solve=false;v2RenderSheet()" aria-label="Settings" class="${v2Btn('h-9 w-9 px-0 bg-slate-100 text-slate-700 text-base')}">⚙</button>
         </div></div>`;
@@ -2491,6 +2495,477 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
       if (activeCourseId) openCourseInInspector(activeCourseId, false);
       renderAll(); pxClearBar('<span>Undone</span>', 2000);
     }
+
+    // ==================== SHARE LINK + QR, BACKUP PICKS, DEGREE PROGRESS, GAPS & WALKING (extra11) ====================
+    // QR Code Generator for JavaScript, Copyright (c) 2009 Kazuhiko Arase, MIT license (qrcode-generator 1.4.4)
+    const PX11_QR = (function () { var qrcode=function(){var t=function(t,r){var e=t,n=g[r],o=null,i=0,a=null,u=[],f={},c=function(t,r){o=function(t){for(var r=new Array(t),e=0;e<t;e+=1){r[e]=new Array(t);for(var n=0;n<t;n+=1)r[e][n]=null}return r}(i=4*e+17),l(0,0),l(i-7,0),l(0,i-7),s(),h(),d(t,r),e>=7&&v(t),null==a&&(a=p(e,n,u)),w(a,r)},l=function(t,r){for(var e=-1;e<=7;e+=1)if(!(t+e<=-1||i<=t+e))for(var n=-1;n<=7;n+=1)r+n<=-1||i<=r+n||(o[t+e][r+n]=0<=e&&e<=6&&(0==n||6==n)||0<=n&&n<=6&&(0==e||6==e)||2<=e&&e<=4&&2<=n&&n<=4)},h=function(){for(var t=8;t<i-8;t+=1)null==o[t][6]&&(o[t][6]=t%2==0);for(var r=8;r<i-8;r+=1)null==o[6][r]&&(o[6][r]=r%2==0)},s=function(){for(var t=B.getPatternPosition(e),r=0;r<t.length;r+=1)for(var n=0;n<t.length;n+=1){var i=t[r],a=t[n];if(null==o[i][a])for(var u=-2;u<=2;u+=1)for(var f=-2;f<=2;f+=1)o[i+u][a+f]=-2==u||2==u||-2==f||2==f||0==u&&0==f}},v=function(t){for(var r=B.getBCHTypeNumber(e),n=0;n<18;n+=1){var a=!t&&1==(r>>n&1);o[Math.floor(n/3)][n%3+i-8-3]=a}for(n=0;n<18;n+=1){a=!t&&1==(r>>n&1);o[n%3+i-8-3][Math.floor(n/3)]=a}},d=function(t,r){for(var e=n<<3|r,a=B.getBCHTypeInfo(e),u=0;u<15;u+=1){var f=!t&&1==(a>>u&1);u<6?o[u][8]=f:u<8?o[u+1][8]=f:o[i-15+u][8]=f}for(u=0;u<15;u+=1){f=!t&&1==(a>>u&1);u<8?o[8][i-u-1]=f:u<9?o[8][15-u-1+1]=f:o[8][15-u-1]=f}o[i-8][8]=!t},w=function(t,r){for(var e=-1,n=i-1,a=7,u=0,f=B.getMaskFunction(r),c=i-1;c>0;c-=2)for(6==c&&(c-=1);;){for(var g=0;g<2;g+=1)if(null==o[n][c-g]){var l=!1;u<t.length&&(l=1==(t[u]>>>a&1)),f(n,c-g)&&(l=!l),o[n][c-g]=l,-1==(a-=1)&&(u+=1,a=7)}if((n+=e)<0||i<=n){n-=e,e=-e;break}}},p=function(t,r,e){for(var n=A.getRSBlocks(t,r),o=b(),i=0;i<e.length;i+=1){var a=e[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var u=0;for(i=0;i<n.length;i+=1)u+=n[i].dataCount;if(o.getLengthInBits()>8*u)throw"code length overflow. ("+o.getLengthInBits()+">"+8*u+")";for(o.getLengthInBits()+4<=8*u&&o.put(0,4);o.getLengthInBits()%8!=0;)o.putBit(!1);for(;!(o.getLengthInBits()>=8*u||(o.put(236,8),o.getLengthInBits()>=8*u));)o.put(17,8);return function(t,r){for(var e=0,n=0,o=0,i=new Array(r.length),a=new Array(r.length),u=0;u<r.length;u+=1){var f=r[u].dataCount,c=r[u].totalCount-f;n=Math.max(n,f),o=Math.max(o,c),i[u]=new Array(f);for(var g=0;g<i[u].length;g+=1)i[u][g]=255&t.getBuffer()[g+e];e+=f;var l=B.getErrorCorrectPolynomial(c),h=k(i[u],l.getLength()-1).mod(l);for(a[u]=new Array(l.getLength()-1),g=0;g<a[u].length;g+=1){var s=g+h.getLength()-a[u].length;a[u][g]=s>=0?h.getAt(s):0}}var v=0;for(g=0;g<r.length;g+=1)v+=r[g].totalCount;var d=new Array(v),w=0;for(g=0;g<n;g+=1)for(u=0;u<r.length;u+=1)g<i[u].length&&(d[w]=i[u][g],w+=1);for(g=0;g<o;g+=1)for(u=0;u<r.length;u+=1)g<a[u].length&&(d[w]=a[u][g],w+=1);return d}(o,n)};f.addData=function(t,r){var e=null;switch(r=r||"Byte"){case"Numeric":e=M(t);break;case"Alphanumeric":e=x(t);break;case"Byte":e=m(t);break;case"Kanji":e=L(t);break;default:throw"mode:"+r}u.push(e),a=null},f.isDark=function(t,r){if(t<0||i<=t||r<0||i<=r)throw t+","+r;return o[t][r]},f.getModuleCount=function(){return i},f.make=function(){if(e<1){for(var t=1;t<40;t++){for(var r=A.getRSBlocks(t,n),o=b(),i=0;i<u.length;i++){var a=u[i];o.put(a.getMode(),4),o.put(a.getLength(),B.getLengthInBits(a.getMode(),t)),a.write(o)}var g=0;for(i=0;i<r.length;i++)g+=r[i].dataCount;if(o.getLengthInBits()<=8*g)break}e=t}c(!1,function(){for(var t=0,r=0,e=0;e<8;e+=1){c(!0,e);var n=B.getLostPoint(f);(0==e||t>n)&&(t=n,r=e)}return r}())},f.createTableTag=function(t,r){t=t||2;var e="";e+='<table style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: "+(r=void 0===r?4*t:r)+"px;",e+='">',e+="<tbody>";for(var n=0;n<f.getModuleCount();n+=1){e+="<tr>";for(var o=0;o<f.getModuleCount();o+=1)e+='<td style="',e+=" border-width: 0px; border-style: none;",e+=" border-collapse: collapse;",e+=" padding: 0px; margin: 0px;",e+=" width: "+t+"px;",e+=" height: "+t+"px;",e+=" background-color: ",e+=f.isDark(n,o)?"#000000":"#ffffff",e+=";",e+='"/>';e+="</tr>"}return e+="</tbody>",e+="</table>"},f.createSvgTag=function(t,r,e,n){var o={};"object"==typeof arguments[0]&&(t=(o=arguments[0]).cellSize,r=o.margin,e=o.alt,n=o.title),t=t||2,r=void 0===r?4*t:r,(e="string"==typeof e?{text:e}:e||{}).text=e.text||null,e.id=e.text?e.id||"qrcode-description":null,(n="string"==typeof n?{text:n}:n||{}).text=n.text||null,n.id=n.text?n.id||"qrcode-title":null;var i,a,u,c,g=f.getModuleCount()*t+2*r,l="";for(c="l"+t+",0 0,"+t+" -"+t+",0 0,-"+t+"z ",l+='<svg version="1.1" xmlns="http://www.w3.org/2000/svg"',l+=o.scalable?"":' width="'+g+'px" height="'+g+'px"',l+=' viewBox="0 0 '+g+" "+g+'" ',l+=' preserveAspectRatio="xMinYMin meet"',l+=n.text||e.text?' role="img" aria-labelledby="'+y([n.id,e.id].join(" ").trim())+'"':"",l+=">",l+=n.text?'<title id="'+y(n.id)+'">'+y(n.text)+"</title>":"",l+=e.text?'<description id="'+y(e.id)+'">'+y(e.text)+"</description>":"",l+='<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>',l+='<path d="',a=0;a<f.getModuleCount();a+=1)for(u=a*t+r,i=0;i<f.getModuleCount();i+=1)f.isDark(a,i)&&(l+="M"+(i*t+r)+","+u+c);return l+='" stroke="transparent" fill="black"/>',l+="</svg>"},f.createDataURL=function(t,r){t=t||2,r=void 0===r?4*t:r;var e=f.getModuleCount()*t+2*r,n=r,o=e-r;return I(e,e,function(r,e){if(n<=r&&r<o&&n<=e&&e<o){var i=Math.floor((r-n)/t),a=Math.floor((e-n)/t);return f.isDark(a,i)?0:1}return 1})},f.createImgTag=function(t,r,e){t=t||2,r=void 0===r?4*t:r;var n=f.getModuleCount()*t+2*r,o="";return o+="<img",o+=' src="',o+=f.createDataURL(t,r),o+='"',o+=' width="',o+=n,o+='"',o+=' height="',o+=n,o+='"',e&&(o+=' alt="',o+=y(e),o+='"'),o+="/>"};var y=function(t){for(var r="",e=0;e<t.length;e+=1){var n=t.charAt(e);switch(n){case"<":r+="&lt;";break;case">":r+="&gt;";break;case"&":r+="&amp;";break;case'"':r+="&quot;";break;default:r+=n}}return r};return f.createASCII=function(t,r){if((t=t||1)<2)return function(t){t=void 0===t?2:t;var r,e,n,o,i,a=1*f.getModuleCount()+2*t,u=t,c=a-t,g={"██":"█","█ ":"▀"," █":"▄","  ":" "},l={"██":"▀","█ ":"▀"," █":" ","  ":" "},h="";for(r=0;r<a;r+=2){for(n=Math.floor((r-u)/1),o=Math.floor((r+1-u)/1),e=0;e<a;e+=1)i="█",u<=e&&e<c&&u<=r&&r<c&&f.isDark(n,Math.floor((e-u)/1))&&(i=" "),u<=e&&e<c&&u<=r+1&&r+1<c&&f.isDark(o,Math.floor((e-u)/1))?i+=" ":i+="█",h+=t<1&&r+1>=c?l[i]:g[i];h+="\n"}return a%2&&t>0?h.substring(0,h.length-a-1)+Array(a+1).join("▀"):h.substring(0,h.length-1)}(r);t-=1,r=void 0===r?2*t:r;var e,n,o,i,a=f.getModuleCount()*t+2*r,u=r,c=a-r,g=Array(t+1).join("██"),l=Array(t+1).join("  "),h="",s="";for(e=0;e<a;e+=1){for(o=Math.floor((e-u)/t),s="",n=0;n<a;n+=1)i=1,u<=n&&n<c&&u<=e&&e<c&&f.isDark(o,Math.floor((n-u)/t))&&(i=0),s+=i?g:l;for(o=0;o<t;o+=1)h+=s+"\n"}return h.substring(0,h.length-1)},f.renderTo2dContext=function(t,r){r=r||2;for(var e=f.getModuleCount(),n=0;n<e;n++)for(var o=0;o<e;o++)t.fillStyle=f.isDark(n,o)?"black":"white",t.fillRect(n*r,o*r,r,r)},f};t.stringToBytes=(t.stringToBytesFuncs={default:function(t){for(var r=[],e=0;e<t.length;e+=1){var n=t.charCodeAt(e);r.push(255&n)}return r}}).default,t.createStringToBytes=function(t,r){var e=function(){for(var e=S(t),n=function(){var t=e.read();if(-1==t)throw"eof";return t},o=0,i={};;){var a=e.read();if(-1==a)break;var u=n(),f=n()<<8|n();i[String.fromCharCode(a<<8|u)]=f,o+=1}if(o!=r)throw o+" != "+r;return i}(),n="?".charCodeAt(0);return function(t){for(var r=[],o=0;o<t.length;o+=1){var i=t.charCodeAt(o);if(i<128)r.push(i);else{var a=e[t.charAt(o)];"number"==typeof a?(255&a)==a?r.push(a):(r.push(a>>>8),r.push(255&a)):r.push(n)}}return r}};var r,e,n,o,i,a=1,u=2,f=4,c=8,g={L:1,M:0,Q:3,H:2},l=0,h=1,s=2,v=3,d=4,w=5,p=6,y=7,B=(r=[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],e=1335,n=7973,i=function(t){for(var r=0;0!=t;)r+=1,t>>>=1;return r},(o={}).getBCHTypeInfo=function(t){for(var r=t<<10;i(r)-i(e)>=0;)r^=e<<i(r)-i(e);return 21522^(t<<10|r)},o.getBCHTypeNumber=function(t){for(var r=t<<12;i(r)-i(n)>=0;)r^=n<<i(r)-i(n);return t<<12|r},o.getPatternPosition=function(t){return r[t-1]},o.getMaskFunction=function(t){switch(t){case l:return function(t,r){return(t+r)%2==0};case h:return function(t,r){return t%2==0};case s:return function(t,r){return r%3==0};case v:return function(t,r){return(t+r)%3==0};case d:return function(t,r){return(Math.floor(t/2)+Math.floor(r/3))%2==0};case w:return function(t,r){return t*r%2+t*r%3==0};case p:return function(t,r){return(t*r%2+t*r%3)%2==0};case y:return function(t,r){return(t*r%3+(t+r)%2)%2==0};default:throw"bad maskPattern:"+t}},o.getErrorCorrectPolynomial=function(t){for(var r=k([1],0),e=0;e<t;e+=1)r=r.multiply(k([1,C.gexp(e)],0));return r},o.getLengthInBits=function(t,r){if(1<=r&&r<10)switch(t){case a:return 10;case u:return 9;case f:case c:return 8;default:throw"mode:"+t}else if(r<27)switch(t){case a:return 12;case u:return 11;case f:return 16;case c:return 10;default:throw"mode:"+t}else{if(!(r<41))throw"type:"+r;switch(t){case a:return 14;case u:return 13;case f:return 16;case c:return 12;default:throw"mode:"+t}}},o.getLostPoint=function(t){for(var r=t.getModuleCount(),e=0,n=0;n<r;n+=1)for(var o=0;o<r;o+=1){for(var i=0,a=t.isDark(n,o),u=-1;u<=1;u+=1)if(!(n+u<0||r<=n+u))for(var f=-1;f<=1;f+=1)o+f<0||r<=o+f||0==u&&0==f||a==t.isDark(n+u,o+f)&&(i+=1);i>5&&(e+=3+i-5)}for(n=0;n<r-1;n+=1)for(o=0;o<r-1;o+=1){var c=0;t.isDark(n,o)&&(c+=1),t.isDark(n+1,o)&&(c+=1),t.isDark(n,o+1)&&(c+=1),t.isDark(n+1,o+1)&&(c+=1),0!=c&&4!=c||(e+=3)}for(n=0;n<r;n+=1)for(o=0;o<r-6;o+=1)t.isDark(n,o)&&!t.isDark(n,o+1)&&t.isDark(n,o+2)&&t.isDark(n,o+3)&&t.isDark(n,o+4)&&!t.isDark(n,o+5)&&t.isDark(n,o+6)&&(e+=40);for(o=0;o<r;o+=1)for(n=0;n<r-6;n+=1)t.isDark(n,o)&&!t.isDark(n+1,o)&&t.isDark(n+2,o)&&t.isDark(n+3,o)&&t.isDark(n+4,o)&&!t.isDark(n+5,o)&&t.isDark(n+6,o)&&(e+=40);var g=0;for(o=0;o<r;o+=1)for(n=0;n<r;n+=1)t.isDark(n,o)&&(g+=1);return e+=Math.abs(100*g/r/r-50)/5*10},o),C=function(){for(var t=new Array(256),r=new Array(256),e=0;e<8;e+=1)t[e]=1<<e;for(e=8;e<256;e+=1)t[e]=t[e-4]^t[e-5]^t[e-6]^t[e-8];for(e=0;e<255;e+=1)r[t[e]]=e;var n={glog:function(t){if(t<1)throw"glog("+t+")";return r[t]},gexp:function(r){for(;r<0;)r+=255;for(;r>=256;)r-=255;return t[r]}};return n}();function k(t,r){if(void 0===t.length)throw t.length+"/"+r;var e=function(){for(var e=0;e<t.length&&0==t[e];)e+=1;for(var n=new Array(t.length-e+r),o=0;o<t.length-e;o+=1)n[o]=t[o+e];return n}(),n={getAt:function(t){return e[t]},getLength:function(){return e.length},multiply:function(t){for(var r=new Array(n.getLength()+t.getLength()-1),e=0;e<n.getLength();e+=1)for(var o=0;o<t.getLength();o+=1)r[e+o]^=C.gexp(C.glog(n.getAt(e))+C.glog(t.getAt(o)));return k(r,0)},mod:function(t){if(n.getLength()-t.getLength()<0)return n;for(var r=C.glog(n.getAt(0))-C.glog(t.getAt(0)),e=new Array(n.getLength()),o=0;o<n.getLength();o+=1)e[o]=n.getAt(o);for(o=0;o<t.getLength();o+=1)e[o]^=C.gexp(C.glog(t.getAt(o))+r);return k(e,0).mod(t)}};return n}var A=function(){var t=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],r=function(t,r){var e={};return e.totalCount=t,e.dataCount=r,e},e={};return e.getRSBlocks=function(e,n){var o=function(r,e){switch(e){case g.L:return t[4*(r-1)+0];case g.M:return t[4*(r-1)+1];case g.Q:return t[4*(r-1)+2];case g.H:return t[4*(r-1)+3];default:return}}(e,n);if(void 0===o)throw"bad rs block @ typeNumber:"+e+"/errorCorrectionLevel:"+n;for(var i=o.length/3,a=[],u=0;u<i;u+=1)for(var f=o[3*u+0],c=o[3*u+1],l=o[3*u+2],h=0;h<f;h+=1)a.push(r(c,l));return a},e}(),b=function(){var t=[],r=0,e={getBuffer:function(){return t},getAt:function(r){var e=Math.floor(r/8);return 1==(t[e]>>>7-r%8&1)},put:function(t,r){for(var n=0;n<r;n+=1)e.putBit(1==(t>>>r-n-1&1))},getLengthInBits:function(){return r},putBit:function(e){var n=Math.floor(r/8);t.length<=n&&t.push(0),e&&(t[n]|=128>>>r%8),r+=1}};return e},M=function(t){var r=a,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+2<r.length;)t.put(o(r.substring(n,n+3)),10),n+=3;n<r.length&&(r.length-n==1?t.put(o(r.substring(n,n+1)),4):r.length-n==2&&t.put(o(r.substring(n,n+2)),7))}},o=function(t){for(var r=0,e=0;e<t.length;e+=1)r=10*r+i(t.charAt(e));return r},i=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);throw"illegal char :"+t};return n},x=function(t){var r=u,e=t,n={getMode:function(){return r},getLength:function(t){return e.length},write:function(t){for(var r=e,n=0;n+1<r.length;)t.put(45*o(r.charAt(n))+o(r.charAt(n+1)),11),n+=2;n<r.length&&t.put(o(r.charAt(n)),6)}},o=function(t){if("0"<=t&&t<="9")return t.charCodeAt(0)-"0".charCodeAt(0);if("A"<=t&&t<="Z")return t.charCodeAt(0)-"A".charCodeAt(0)+10;switch(t){case" ":return 36;case"$":return 37;case"%":return 38;case"*":return 39;case"+":return 40;case"-":return 41;case".":return 42;case"/":return 43;case":":return 44;default:throw"illegal char :"+t}};return n},m=function(r){var e=f,n=t.stringToBytes(r),o={getMode:function(){return e},getLength:function(t){return n.length},write:function(t){for(var r=0;r<n.length;r+=1)t.put(n[r],8)}};return o},L=function(r){var e=c,n=t.stringToBytesFuncs.SJIS;if(!n)throw"sjis not supported.";!function(){var t=n("友");if(2!=t.length||38726!=(t[0]<<8|t[1]))throw"sjis not supported."}();var o=n(r),i={getMode:function(){return e},getLength:function(t){return~~(o.length/2)},write:function(t){for(var r=o,e=0;e+1<r.length;){var n=(255&r[e])<<8|255&r[e+1];if(33088<=n&&n<=40956)n-=33088;else{if(!(57408<=n&&n<=60351))throw"illegal char at "+(e+1)+"/"+n;n-=49472}n=192*(n>>>8&255)+(255&n),t.put(n,13),e+=2}if(e<r.length)throw"illegal char at "+(e+1)}};return i},D=function(){var t=[],r={writeByte:function(r){t.push(255&r)},writeShort:function(t){r.writeByte(t),r.writeByte(t>>>8)},writeBytes:function(t,e,n){e=e||0,n=n||t.length;for(var o=0;o<n;o+=1)r.writeByte(t[o+e])},writeString:function(t){for(var e=0;e<t.length;e+=1)r.writeByte(t.charCodeAt(e))},toByteArray:function(){return t},toString:function(){var r="";r+="[";for(var e=0;e<t.length;e+=1)e>0&&(r+=","),r+=t[e];return r+="]"}};return r},S=function(t){var r=t,e=0,n=0,o=0,i={read:function(){for(;o<8;){if(e>=r.length){if(0==o)return-1;throw"unexpected end of file./"+o}var t=r.charAt(e);if(e+=1,"="==t)return o=0,-1;t.match(/^\s$/)||(n=n<<6|a(t.charCodeAt(0)),o+=6)}var i=n>>>o-8&255;return o-=8,i}},a=function(t){if(65<=t&&t<=90)return t-65;if(97<=t&&t<=122)return t-97+26;if(48<=t&&t<=57)return t-48+52;if(43==t)return 62;if(47==t)return 63;throw"c:"+t};return i},I=function(t,r,e){for(var n=function(t,r){var e=t,n=r,o=new Array(t*r),i={setPixel:function(t,r,n){o[r*e+t]=n},write:function(t){t.writeString("GIF87a"),t.writeShort(e),t.writeShort(n),t.writeByte(128),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(0),t.writeByte(255),t.writeByte(255),t.writeByte(255),t.writeString(","),t.writeShort(0),t.writeShort(0),t.writeShort(e),t.writeShort(n),t.writeByte(0);var r=a(2);t.writeByte(2);for(var o=0;r.length-o>255;)t.writeByte(255),t.writeBytes(r,o,255),o+=255;t.writeByte(r.length-o),t.writeBytes(r,o,r.length-o),t.writeByte(0),t.writeString(";")}},a=function(t){for(var r=1<<t,e=1+(1<<t),n=t+1,i=u(),a=0;a<r;a+=1)i.add(String.fromCharCode(a));i.add(String.fromCharCode(r)),i.add(String.fromCharCode(e));var f,c,g,l=D(),h=(f=l,c=0,g=0,{write:function(t,r){if(t>>>r!=0)throw"length over";for(;c+r>=8;)f.writeByte(255&(t<<c|g)),r-=8-c,t>>>=8-c,g=0,c=0;g|=t<<c,c+=r},flush:function(){c>0&&f.writeByte(g)}});h.write(r,n);var s=0,v=String.fromCharCode(o[s]);for(s+=1;s<o.length;){var d=String.fromCharCode(o[s]);s+=1,i.contains(v+d)?v+=d:(h.write(i.indexOf(v),n),i.size()<4095&&(i.size()==1<<n&&(n+=1),i.add(v+d)),v=d)}return h.write(i.indexOf(v),n),h.write(e,n),h.flush(),l.toByteArray()},u=function(){var t={},r=0,e={add:function(n){if(e.contains(n))throw"dup key:"+n;t[n]=r,r+=1},size:function(){return r},indexOf:function(r){return t[r]},contains:function(r){return void 0!==t[r]}};return e};return i}(t,r),o=0;o<r;o+=1)for(var i=0;i<t;i+=1)n.setPixel(i,o,e(i,o));var a=D();n.write(a);for(var u=function(){var t=0,r=0,e=0,n="",o={},i=function(t){n+=String.fromCharCode(a(63&t))},a=function(t){if(t<0);else{if(t<26)return 65+t;if(t<52)return t-26+97;if(t<62)return t-52+48;if(62==t)return 43;if(63==t)return 47}throw"n:"+t};return o.writeByte=function(n){for(t=t<<8|255&n,r+=8,e+=1;r>=6;)i(t>>>r-6),r-=6},o.flush=function(){if(r>0&&(i(t<<6-r),t=0,r=0),e%3!=0)for(var o=3-e%3,a=0;a<o;a+=1)n+="="},o.toString=function(){return n},o}(),f=a.toByteArray(),c=0;c<f.length;c+=1)u.writeByte(f[c]);return u.flush(),"data:image/gif;base64,"+u};return t}();qrcode.stringToBytesFuncs["UTF-8"]=function(t){return function(t){for(var r=[],e=0;e<t.length;e++){var n=t.charCodeAt(e);n<128?r.push(n):n<2048?r.push(192|n>>6,128|63&n):n<55296||n>=57344?r.push(224|n>>12,128|n>>6&63,128|63&n):(e++,n=65536+((1023&n)<<10|1023&t.charCodeAt(e)),r.push(240|n>>18,128|n>>12&63,128|n>>6&63,128|63&n))}return r}(t)};
+ return qrcode; })();
+    const PX11_COHORT = String((PX && PX.curriculum && PX.curriculum.cohort) || 'x').replace(/\D/g, '').slice(-2) || 'x';
+
+    // ---------- backup (second-choice) sections, per plan ----------
+    const PX11_BK_KEY = 'px_backup_' + PX11_COHORT;
+    let pxBackups = (() => { try { return JSON.parse(localStorage.getItem(PX11_BK_KEY) || '{}') || {}; } catch { return {}; } })();
+    function pxBkSave() { try { localStorage.setItem(PX11_BK_KEY, JSON.stringify(pxBackups)); } catch { } }
+    function pxBkGet(cid, key, plan = activePlan) { return ((pxBackups[plan] || {})[cid] || {})[key] || null; }
+    function pxBkPut(plan, cid, key, sid) {
+      const p = pxBackups[plan] = pxBackups[plan] || {};
+      const m = p[cid] = p[cid] || {};
+      if (sid) m[key] = sid; else delete m[key];
+      if (!Object.keys(m).length) delete p[cid];
+    }
+    function pxBkRerender() {
+      if (typeof v2On === 'function' && v2On()) { v2RenderRegister(); if (v2.sheet || v2.me) v2RenderSheet(); }
+      else if (typeof toolsTab !== 'undefined' && toolsTab) renderTools();
+    }
+    function pxBkSet(cid, key, sid) {
+      const was = pxBkGet(cid, key);
+      pxBkPut(activePlan, cid, key, was === sid ? null : sid);
+      pxBkSave(); pxBkRerender();
+      const msg = was === sid ? `Backup for ${cid} removed` : `${cid} ${sid} is your backup`;
+      if (typeof v2On === 'function' && v2On()) v2Toast(msg); else showToast(msg);
+    }
+    function pxBkClash(cid, key, s, reg = getReg()) {
+      const out = [];
+      Object.entries(reg).forEach(([cid2, map]) => {
+        const c2 = COURSES.find(x => x.id === cid2); if (!c2) return;
+        c2.components.forEach(k => {
+          if (cid2 === cid && k.key === key) return;
+          const sec = k.sections.find(z => z.id === (map || {})[k.key]);
+          if (sec && sessionsOverlap(sec.sessions, s.sessions)) out.push(`${cid2} ${sec.id}`);
+        });
+      });
+      return out;
+    }
+    // Registration day: first choice is full, so swap the backup in (the old first choice becomes the backup).
+    function pxBkSwap(cid, key) {
+      const sid = pxBkGet(cid, key), reg = getReg();
+      if (!sid || !reg[cid]) return;
+      const old = (reg[cid] || {})[key];
+      const label = `${cid}: switched to backup ${sid}`;
+      const run = () => { reg[cid] = { ...reg[cid], [key]: sid }; pxBkPut(activePlan, cid, key, old || null); pxBkSave(); persist(); renderAll(); };
+      if (typeof v2On === 'function' && v2On()) v2Act(label, run); else { run(); showToast(label); }
+    }
+    const _px11RegSheet = regSheet;
+    regSheet = function () {
+      const rows = _px11RegSheet(), reg = getReg();
+      rows.forEach(x => x.comps.forEach(o => {
+        const sid = pxBkGet(x.c.id, o.comp.key);
+        const s = sid && o.comp.sections.find(z => z.id === sid);
+        if (s && (!o.cur || s.id !== o.cur.id)) {
+          o.mine = s; o.mineClash = pxBkClash(x.c.id, o.comp.key, s, reg);
+          o.alts = [s, ...o.alts.filter(z => z.id !== s.id)].slice(0, 3);
+        }
+      }));
+      return rows;
+    };
+    function pxBkRowsHtml(c, comp, cur, alts, copyBtn) {
+      if (!cur || comp.sections.length < 2) return '';
+      const mineSid = pxBkGet(c.id, comp.key);
+      const mine = mineSid && mineSid !== cur.id ? comp.sections.find(s => s.id === mineSid) : null;
+      const rows = mine ? [mine] : alts.slice(0, 2);
+      const star = (s, on) => `<button onclick="pxBkSet('${esc(c.id)}','${esc(comp.key)}','${esc(s.id)}')" aria-pressed="${on}" aria-label="${on ? 'Remove' : 'Make'} ${esc(s.id)} ${on ? 'as' : 'your'} backup" title="${on ? 'Remove backup' : 'Make this your backup'}" class="v2-tap shrink-0 h-9 w-9 rounded-lg text-base font-bold ${on ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}">${on ? '★' : '☆'}</button>`;
+      const row = (s, i) => {
+        const on = mine && s.id === mine.id;
+        const clash = on ? pxBkClash(c.id, comp.key, s) : [];
+        return `<div class="flex items-center gap-3"><span class="w-16 shrink-0 whitespace-nowrap text-xs font-bold ${on ? 'text-amber-700' : 'text-slate-400'}">${on ? '★ Backup' : `Option ${i + 1}`}</span>
+          <div class="flex-1 min-w-0"><div class="font-semibold text-slate-700">${esc(s.id)} <span class="font-normal text-sm text-slate-500">${esc(v2Times(s))}</span></div>
+            <div class="text-xs text-slate-500 truncate">${esc(s.inst || 'TBA')}</div>
+            ${clash.length ? `<div class="text-xs font-semibold text-rose-700">Clashes with ${esc(clash.join(', '))}</div>` : ''}</div>
+          ${star(s, on)}${copyBtn(c.id, s.id)}</div>`;
+      };
+      const others = comp.sections.filter(s => s.id !== cur.id);
+      const opts = others.map(s => { const cl = pxBkClash(c.id, comp.key, s); return `<option value="${esc(s.id)}" ${mine && mine.id === s.id ? 'selected' : ''}>${esc(s.id)} · ${esc(v2Times(s))}${cl.length ? ' · clashes' : ''}</option>`; }).join('');
+      return `${rows.map(row).join('')}
+        ${!mine && !alts.length ? '<div class="text-xs font-semibold text-rose-700">No backup fits the rest of your plan. You can still pick one below.</div>' : ''}
+        <div class="flex items-center gap-2 flex-wrap">
+          <label class="flex-1 min-w-[10rem]"><span class="sr-only">Backup for ${esc(c.id)} ${esc(comp.label)}</span>
+            <select onchange="pxBkSet('${esc(c.id)}','${esc(comp.key)}',this.value||'${esc(mineSid || '')}')" class="v2-tap w-full h-9 rounded-lg border border-slate-200 bg-white px-2 text-[16px] sm:text-xs text-slate-700">
+              <option value="">${mine ? 'No backup' : 'Choose your backup…'}</option>${opts}</select></label>
+          ${mine ? `<button onclick="pxBkSwap('${esc(c.id)}','${esc(comp.key)}')" class="v2-tap shrink-0 h-9 px-3 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">${esc(cur.id)} full? Use ${esc(mine.id)}</button>` : ''}
+        </div>`;
+    }
+
+    // ---------- share link + QR ----------
+    function pxShareEncode(plan = activePlan, withBackups = true) {
+      const reg = plans[plan] || {};
+      const clean = s => String(s).replace(/ /g, '_').replace(/[^A-Za-z0-9_\/]/g, '');
+      const pack = obj => Object.entries(obj).map(([cid, m]) => [clean(cid), ...Object.entries(m || {}).filter(([, v]) => v).map(([k, v]) => `${clean(k)}-${clean(v)}`)].join('.')).join('!');
+      const bk = {}; Object.entries(pxBackups[plan] || {}).forEach(([cid, m]) => { if (reg[cid]) bk[cid] = m; });
+      return `${PX11_COHORT}~${pack(reg)}${withBackups && Object.keys(bk).length ? '~' + pack(bk) : ''}`;
+    }
+    function pxShareDecode(str) {
+      const [coh, p = '', b = ''] = String(str || '').split('~');
+      const unpack = s => {
+        const out = {};
+        s.split('!').filter(Boolean).forEach(part => {
+          const [cid, ...kv] = part.split('.');
+          const m = {}; kv.forEach(x => { const i = x.indexOf('-'); if (i > 0) m[x.slice(0, i)] = x.slice(i + 1); });
+          out[cid.replace(/_/g, ' ')] = m;
+        });
+        return out;
+      };
+      const rawP = unpack(p), rawB = unpack(b), reg = {}, bk = {}, missing = [];
+      Object.entries(rawP).forEach(([cid, m]) => {
+        const c = COURSES.find(x => x.id === cid);
+        if (!c) { missing.push(cid); return; }
+        reg[cid] = {};
+        Object.entries(m).forEach(([k, sid]) => { const comp = c.components.find(z => z.key === k); if (comp && comp.sections.some(s => s.id === sid)) reg[cid][k] = sid; else missing.push(`${cid} ${sid}`); });
+      });
+      Object.entries(rawB).forEach(([cid, m]) => {
+        const c = COURSES.find(x => x.id === cid); if (!c || !reg[cid]) return;
+        Object.entries(m).forEach(([k, sid]) => { const comp = c.components.find(z => z.key === k); if (comp && comp.sections.some(s => s.id === sid)) { bk[cid] = bk[cid] || {}; bk[cid][k] = sid; } });
+      });
+      return { cohort: coh, reg, bk, missing };
+    }
+    function pxShareBase() { return location.href.split('#')[0]; }
+    function pxShareUrl(plan = activePlan, withBackups = true) { return `${pxShareBase()}#share=${pxShareEncode(plan, withBackups)}`; }
+    function pxQrSvg(text) {
+      try {
+        const q = PX11_QR(0, 'M'); q.addData(text, 'Byte'); q.make();
+        const n = q.getModuleCount(), pad = 4, size = n + pad * 2;
+        let d = '';
+        for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + pad} ${r + pad}h1v1h-1z`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" shape-rendering="crispEdges" role="img" aria-label="QR code for the share link" style="width:100%;height:auto;display:block;background:#fff;border-radius:12px"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
+      } catch (e) { return '<div class="text-sm text-rose-700 p-4">This plan is too big for a QR code. Use the link instead.</div>'; }
+    }
+    let px11ShareBk = true;
+    function pxShareCopy() { pxCopy(pxShareUrl(activePlan, px11ShareBk)); const m = 'Link copied'; if (typeof v2On === 'function' && v2On()) v2Toast(m); else showToast(m); }
+    function pxShareNative() {
+      const url = pxShareUrl(activePlan, px11ShareBk);
+      if (navigator.share) navigator.share({ title: `My Spring '27 schedule (Plan ${activePlan})`, text: `My Spring '27 schedule: ${Object.keys(getReg()).join(', ')}`, url }).catch(() => { });
+      else pxShareCopy();
+    }
+    function pxShareBody() {
+      const reg = getReg(), ids = Object.keys(reg);
+      if (!ids.length) return `<div class="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">Plan ${activePlan} is empty. Add courses first, then share.</div>`;
+      const url = pxShareUrl(activePlan, px11ShareBk);
+      const nBk = Object.keys(pxBackups[activePlan] || {}).filter(cid => reg[cid]).length;
+      const local = location.protocol === 'file:';
+      return `<p class="text-sm text-slate-600">Plan ${activePlan}: ${ids.length} course${ids.length > 1 ? 's' : ''}, ${getTotalCredits()} ECTS. The link holds your exact sections, so it opens the same week on any phone. Nothing is uploaded.</p>
+        ${local ? `<div class="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">This page is open as a file on this device, so the link only works on devices that open the planner from the same web address. Put the planner on a website (for example GitHub Pages) to share it with friends.</div>` : ''}
+        <div class="mx-auto w-full max-w-[260px] p-2 rounded-2xl bg-white border border-slate-200">${pxQrSvg(url)}</div>
+        <div class="text-center text-xs text-slate-500">Point a phone camera at the code to open this plan.</div>
+        ${nBk ? `<label class="v2-tap flex items-center gap-3 rounded-xl px-2 py-1 cursor-pointer"><input type="checkbox" class="w-5 h-5" ${px11ShareBk ? 'checked' : ''} onchange="px11ShareBk=this.checked;pxShareRefresh()"><span class="text-sm text-slate-700">Include my ${nBk} backup section${nBk > 1 ? 's' : ''}</span></label>` : ''}
+        <input readonly value="${esc(url)}" onclick="this.select()" aria-label="Share link" class="w-full h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-[16px] sm:text-xs font-mono text-slate-600">
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="pxShareNative()" class="${v2Btn('h-12 bg-indigo-600 text-white')}">Share…</button>
+          <button onclick="pxShareCopy()" class="${v2Btn('h-12 bg-slate-100 text-slate-800')}">Copy link</button>
+        </div>`;
+    }
+    function pxShareRefresh() { if (typeof v2On === 'function' && v2On()) v2RenderSheet(); else px11Modal('share'); }
+    function pxOpenShare() {
+      if (typeof v2On === 'function' && v2On()) { v2.sheet = null; v2.wizard = 0; v2.solve = false; v2.me = 'share'; v2RenderSheet(); }
+      else px11Modal('share');
+    }
+
+    // ---------- opening a shared link ----------
+    let px11Incoming = null;
+    function px11ReadHash() {
+      const m = /^#share=(.+)$/.exec(location.hash || '');
+      if (!m) return null;
+      let raw = m[1]; try { raw = decodeURIComponent(raw); } catch { }
+      const d = pxShareDecode(raw);
+      return Object.keys(d.reg).length || d.missing.length ? d : null;
+    }
+    function px11ClearHash() { try { history.replaceState(null, '', location.pathname + location.search); } catch { location.hash = ''; } }
+    function px11CheckHash() {
+      const d = px11ReadHash(); if (!d) return;
+      px11Incoming = d;
+      if (typeof v2On === 'function' && v2On()) { v2.sheet = null; v2.wizard = 0; v2.solve = false; v2.me = 'import'; v2RenderSheet(); }
+      else px11Modal('import');
+    }
+    function px11PreviewWeek(reg) {
+      const saveA = activePlan, had = Object.prototype.hasOwnProperty.call(plans, '__share');
+      plans.__share = reg; activePlan = '__share';
+      try { return _px11Week(window.innerWidth < 640, { cid: '__none__', map: {} }) + pxGapHtml(true); }
+      finally { activePlan = saveA; if (!had) delete plans.__share; }
+    }
+    function pxImportBody() {
+      const d = px11Incoming;
+      if (!d) return '<div class="text-sm text-slate-500">Nothing to open.</div>';
+      const ids = Object.keys(d.reg);
+      const ects = ids.reduce((a, id) => a + ((COURSES.find(c => c.id === id) || {}).ects || 0), 0);
+      const other = d.cohort !== PX11_COHORT;
+      const list = ids.map(cid => {
+        const c = COURSES.find(x => x.id === cid);
+        const secs = c.components.map(k => { const s = k.sections.find(z => z.id === d.reg[cid][k.key]); const b = (d.bk[cid] || {})[k.key]; return s ? `${s.id} ${v2Times(s)}${b ? ` (backup ${b})` : ''}` : `${k.label}: not picked`; }).join(' · ');
+        return `<div class="px-3 py-2"><div class="font-bold text-slate-900 text-sm">${esc(cid)} <span class="font-normal text-slate-600">${esc(c.title)}</span></div><div class="text-xs text-slate-500">${esc(secs)}</div></div>`;
+      }).join('');
+      const btn = k => { const n = Object.keys(plans[k] || {}).length; return `<button onclick="px11Import('${k}')" class="${v2Btn(`h-14 flex-col gap-0 ${n ? 'bg-slate-100 text-slate-800' : 'bg-indigo-600 text-white'}`)}"><span>Plan ${k}</span><span class="text-[11px] font-normal opacity-80">${n ? `replaces ${n} course${n > 1 ? 's' : ''}` : 'empty'}</span></button>`; };
+      return `<p class="text-sm text-slate-600">Someone shared a Spring '27 schedule with you: ${ids.length} course${ids.length === 1 ? '' : 's'}, ${ects} ECTS.</p>
+        ${other ? `<div class="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">This plan was made on the Class of 20${esc(d.cohort)} page. Courses that aren't on this page are left out.</div>` : ''}
+        ${d.missing.length ? `<div class="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">Not found here: ${esc(d.missing.join(', '))}</div>` : ''}
+        ${ids.length ? px11PreviewWeek(d.reg) : ''}
+        <div class="rounded-2xl border border-slate-200 divide-y divide-slate-100">${list}</div>
+        <div class="text-sm font-bold text-slate-700">Open it as</div>
+        <div class="grid grid-cols-3 gap-2">${['A', 'B', 'C'].map(btn).join('')}</div>
+        <div class="text-xs text-slate-500">You can undo this right after.</div>`;
+    }
+    function px11Import(k) {
+      const d = px11Incoming; if (!d) return;
+      const run = () => {
+        plans[k] = JSON.parse(JSON.stringify(d.reg));
+        pxBackups[k] = JSON.parse(JSON.stringify(d.bk)); pxBkSave();
+        switchPlan(k); persist();
+      };
+      px11Incoming = null; px11ClearHash();
+      if (typeof v2On === 'function' && v2On()) {
+        v2.me = false; v2.buildView = 'week'; v2.tab = 'build'; v2.deskRight = 'week'; v2Save();
+        v2Act(`Opened the shared plan as Plan ${k}`, () => { run(); renderAll(); });
+        v2RenderSheet(); window.scrollTo(0, 0);
+      } else { px11Modal(null); run(); renderAll(); showToast(`Opened the shared plan as Plan ${k}`); }
+    }
+    function px11Dismiss() { px11Incoming = null; px11ClearHash(); if (typeof v2On === 'function' && v2On()) { v2.me = false; v2Close(); } else px11Modal(null); }
+    window.addEventListener('hashchange', () => { try { px11CheckHash(); } catch (e) { console.error(e); } });
+
+    // ---------- classic-interface modal (the new interface uses its own sheet) ----------
+    function px11Modal(kind) {
+      let box = document.getElementById('px11-modal');
+      if (!kind) { if (box) box.remove(); document.body.classList.remove('overflow-hidden'); return; }
+      if (!box) { box = document.createElement('div'); box.id = 'px11-modal'; box.className = 'fixed inset-0 z-[90]'; document.body.appendChild(box); }
+      document.body.classList.add('overflow-hidden');
+      const title = { share: 'Share this plan', import: 'Shared schedule', progress: 'Degree progress' }[kind];
+      const body = kind === 'share' ? pxShareBody() : kind === 'import' ? pxImportBody() : pxProgBody();
+      box.innerHTML = `<div class="absolute inset-0 bg-slate-900/40" onclick="${kind === 'import' ? 'px11Dismiss()' : 'px11Modal(null)'}"></div>
+        <div class="absolute bg-white shadow-2xl flex flex-col inset-x-0 bottom-0 max-h-[92vh] rounded-t-3xl sm:inset-y-0 sm:right-0 sm:left-auto sm:w-[480px] sm:max-h-none sm:rounded-none sm:rounded-l-3xl">
+          <div class="flex items-center gap-3 p-4 pb-3 border-b border-slate-100"><h2 class="flex-1 text-xl font-extrabold text-slate-900">${title}</h2>
+            <button onclick="${kind === 'import' ? 'px11Dismiss()' : 'px11Modal(null)'}" aria-label="Close" class="v2-tap w-10 h-10 rounded-full bg-slate-100 text-slate-600 text-lg font-bold">✕</button></div>
+          <div class="flex-1 overflow-y-auto p-4 space-y-3" style="padding-bottom:max(1rem, env(safe-area-inset-bottom))">${body}</div></div>`;
+    }
+
+    // ---------- degree progress: tick off, what's left, what's unlocked ----------
+    function pxOpenProgress() {
+      if (typeof v2On === 'function' && v2On()) { v2.sheet = null; v2.wizard = 0; v2.solve = false; v2.me = 'progress'; v2RenderSheet(); }
+      else px11Modal('progress');
+    }
+    function px11Toggle(code) {
+      toggleTaken(code);
+      if (!(typeof v2On === 'function' && v2On())) px11Modal('progress');
+    }
+    function px11Unlocks() {
+      const reg = getReg(), now = rqSet('pre', reg);
+      const after = new Set([...now, ...Object.keys(reg).flatMap(pxSplit)]); after.checkGrades = false;
+      const hasPre = c => { const r = rqFor(c.id); return r && r.pre && !r.pre.raw; };
+      const pool = COURSES.filter(c => !pxIsTaken(c) && hasPre(c));
+      const eligible = pool.filter(c => rqEval(rqFor(c.id).pre, now) === true && (reg[c.id] || getEligibility(c, reg).ok));
+      const next = pool.filter(c => !reg[c.id] && rqEval(rqFor(c.id).pre, now) === false && rqEval(rqFor(c.id).pre, after) === true);
+      const blocked = pool.filter(c => !reg[c.id] && rqEval(rqFor(c.id).pre, after) === false);
+      const order = IMPORTANCE_GROUPS.map(g => g.id);
+      const sort = l => l.sort((a, b) => (reg[b.id] ? 1 : 0) - (reg[a.id] ? 1 : 0) || order.indexOf(pxGroupOf(a)) - order.indexOf(pxGroupOf(b)) || a.id.localeCompare(b.id));
+      return { eligible: sort(eligible), next: sort(next), blocked: sort(blocked) };
+    }
+    function px11Missing(c) {
+      const r = rqFor(c.id), set = rqSet('pre', getReg()), out = [];
+      const miss = n => {
+        if (!n || n.raw || n.test || n.subject) return null;
+        if (n.ref) return n.ref.some(x => set.has(x)) ? null : n.ref.join('/');
+        const parts = (n.items || []).map(miss);
+        if (n.op === 'or') return parts.some(x => x === null) ? null : parts.join(' or ');
+        return parts.filter(Boolean).join(', ') || null;
+      };
+      const m = miss(r && r.pre);
+      return m ? [m] : out;
+    }
+    function px11Met(c) {
+      const r = rqFor(c.id), set = rqSet('pre', getReg()), out = [];
+      const walk = n => { if (!n) return; if (n.ref) { const h = n.ref.find(x => set.has(x)); if (h) out.push(h); return; } (n.items || []).forEach(walk); };
+      walk(r && r.pre);
+      return [...new Set(out)];
+    }
+    const px11Dedupe = l => { const m = new Map(); l.forEach(x => m.set(x, (m.get(x) || 0) + 1)); return [...m].map(([k, n]) => n > 1 ? `${n} × ${k}` : k); };
+    let px11ShowAll = {};
+    function px11List(key, list, rowFn, limit = 6) {
+      const all = px11ShowAll[key];
+      const kaz = list.filter(c => pxPrefix(c.id) === 'KAZ'), rest = list.filter(c => pxPrefix(c.id) !== 'KAZ');
+      const items = rest.map(rowFn);
+      if (kaz.length) items.push(`<div class="flex items-center gap-3 px-4 py-3"><div class="flex-1 min-w-0"><div class="font-bold text-slate-900">Kazakh</div><div class="text-xs text-slate-500 truncate">${kaz.length} course${kaz.length > 1 ? 's' : ''}: ${esc(kaz.slice(0, 6).map(c => c.id).join(', '))}${kaz.length > 6 ? '…' : ''}</div></div>${typeof v2Browse === 'function' ? `<button onclick="v2Close();v2Browse('kazakh')" class="${v2Btn('h-10 bg-slate-100 text-slate-800')}">Browse</button>` : ''}</div>`);
+      const shown = all ? items : items.slice(0, limit);
+      return `<div class="divide-y divide-slate-100">${shown.join('')}</div>${items.length > limit ? `<button onclick="px11ShowAll['${key}']=!px11ShowAll['${key}'];pxProgRefresh()" class="${v2Btn('h-10 w-full bg-white text-indigo-600')}">${all ? 'Show fewer' : `Show all ${items.length}`}</button>` : ''}`;
+    }
+    function pxProgRefresh() { if (typeof v2On === 'function' && v2On()) v2RenderSheet(); else px11Modal('progress'); }
+    function px11Row(c, note) {
+      if (typeof v2On === 'function' && v2On()) return v2Row(c, note);
+      return `<div class="px-4 py-2"><div class="font-bold text-slate-900 text-sm">${esc(c.id)} <span class="font-normal text-slate-600">${esc(c.title)}</span></div><div class="text-xs text-slate-500">${esc(note || '')}</div></div>`;
+    }
+    function pxProgBody() {
+      const d = pxDegree(), reg = getReg();
+      const tot = d.cats.reduce((a, c) => ({ total: a.total + c.total, done: a.done + c.done, plan: a.plan + c.plan }), { total: 0, done: 0, plan: 0 });
+      const left = Math.max(0, tot.total - tot.done - tot.plan);
+      const pct = x => `${(x / Math.max(1, tot.total) * 100).toFixed(1)}%`;
+      const takenSet = new Set(taken.flatMap(pxSplit));
+      const isDone = code => pxSplit(code).some(x => takenSet.has(x));
+      const inPlan = code => Object.keys(reg).some(id => pxSplit(id).some(x => pxSplit(code).includes(x)));
+      const box = (code, label) => {
+        const on = isDone(code), pl = !on && inPlan(code);
+        return `<label class="v2-tap flex items-center gap-3 px-3 py-2 cursor-pointer"><input type="checkbox" class="w-5 h-5 shrink-0" ${on ? 'checked' : ''} onchange="px11Toggle('${esc(pxSplit(code)[0])}')">
+          <span class="flex-1 min-w-0 text-sm ${on ? 'text-slate-500 line-through' : 'text-slate-800'}">${esc(label || code)}</span>
+          ${pl ? `<span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">Plan ${activePlan}</span>` : ''}</label>`;
+      };
+      const title = code => { const c = COURSES.find(x => pxSplit(x.id).includes(code)); const t = TAKEN_CATALOG.find(x => x.id === code); return c ? `${code} ${c.title}` : t ? t.label : code; };
+      const semName = (y, s) => `Year ${String(y).replace(/\D/g, '')} · ${s[0].toUpperCase()}${s.slice(1)}`;
+      const seen = new Set();
+      const sems = Object.entries(PX.curriculum.years).flatMap(([y, yd]) => Object.entries(yd).map(([s, sd]) => {
+        const rows = sd.requirements.map(r => {
+          if (r.type === 'course') { seen.add(r.code); return box(r.code, title(r.code)); }
+          if (r.type === 'one_of' && (r.options || []).length) {
+            r.options.forEach(o => pxSplit(o.code).forEach(x => seen.add(x)));
+            const done = r.options.some(o => isDone(o.code));
+            return `<div class="px-3 pt-2 text-xs font-semibold text-slate-500">One of${done ? ' <span class="text-emerald-700">· done</span>' : ''}</div>${r.options.map(o => box(o.code, title(pxSplit(o.code)[0]))).join('')}`;
+          }
+          const codes = [...takenSet];
+          const ok = r.type !== 'elective' && pxSlotAccepts(r, codes);
+          return `<div class="flex items-center gap-3 px-3 py-2"><span class="w-5 h-5 shrink-0 inline-flex items-center justify-center text-sm ${ok ? 'text-emerald-700' : 'text-slate-400'}">${ok ? '✓' : '○'}</span><span class="flex-1 text-sm text-slate-600">${esc(r.title || r.code || r.category || 'Requirement')}${r.type === 'elective' ? ' <span class="text-xs text-slate-400">(counted under Electives)</span>' : ''}</span></div>`;
+        }).join('');
+        const courseCodes = sd.requirements.filter(r => r.type === 'course').map(r => r.code);
+        const nDone = courseCodes.filter(isDone).length;
+        return `<details class="rounded-2xl border border-slate-200" ${courseCodes.length && nDone < courseCodes.length ? 'open' : ''}>
+          <summary class="v2-tap cursor-pointer flex items-center gap-2 p-3"><span class="flex-1 font-bold text-slate-800 text-sm">${semName(y, s)}</span><span class="text-xs font-semibold ${nDone === courseCodes.length ? 'text-emerald-700' : 'text-slate-500'}">${nDone}/${courseCodes.length} courses</span></summary>
+          <div class="border-t border-slate-100 divide-y divide-slate-100">${rows}</div></details>`;
+      })).join('');
+      const extras = TAKEN_CATALOG.filter(t => !seen.has(t.id) && !pxSplit(t.id).some(x => seen.has(x)));
+      const u = px11Unlocks();
+      const leftCats = d.cats.map(c => ({ ...c, rem: Math.max(0, c.total - c.done - c.plan) })).filter(c => c.rem > 0);
+      const degreeHtml = ((document.getElementById('degree-drawer') || {}).innerHTML || '')
+        .replace(/id="taken-custom"/g, 'id="v2-taken-custom"').replace(/addTakenCustom\(event\)/g, 'v2CustomKey(event)').replace(/addTakenCustom\(\)/g, 'v2AddCustom()');
+      const sec = (t, inner, sub = '') => `<section class="space-y-2"><div><h3 class="font-extrabold text-slate-900">${t}</h3>${sub ? `<div class="text-xs text-slate-500">${sub}</div>` : ''}</div>${inner}</section>`;
+      return `
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+          <div class="flex items-baseline gap-2"><span class="text-3xl font-extrabold text-slate-900">${Math.round(tot.done / Math.max(1, tot.total) * 100)}%</span><span class="text-sm text-slate-600">of the degree done</span></div>
+          <div class="h-3 rounded-full bg-slate-200 overflow-hidden flex"><span class="bg-emerald-500" style="width:${pct(tot.done)}"></span><span class="bg-indigo-400" style="width:${pct(tot.plan)}"></span></div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-600"><span><span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 mr-1"></span>${tot.done} ECTS done</span><span><span class="inline-block w-2.5 h-2.5 rounded-full bg-indigo-400 mr-1"></span>${tot.plan} in Plan ${activePlan}</span><span><span class="inline-block w-2.5 h-2.5 rounded-full bg-slate-300 mr-1"></span>${left} to go</span></div>
+        </div>
+        ${sec("What's left", leftCats.length ? `<div class="rounded-2xl border border-slate-200 divide-y divide-slate-100">${leftCats.map(c => `<div class="px-3 py-2"><div class="flex items-baseline gap-2"><span class="flex-1 font-semibold text-sm text-slate-800">${esc(c.label)}</span><span class="text-xs font-bold text-slate-600">${c.rem} ECTS</span></div>
+            <div class="text-xs text-slate-500">${esc(px11Dedupe(c.open).slice(0, 8).join(', '))}${px11Dedupe(c.open).length > 8 ? '…' : ''}</div></div>`).join('')}</div>` : '<div class="text-sm text-emerald-700 font-semibold">Everything is done or in this plan.</div>', 'After this plan, by handbook category')}
+        ${sec('You can take now', u.eligible.length ? `<div class="rounded-2xl border border-slate-200 overflow-hidden">${px11List('el', u.eligible, c => px11Row(c, `You've passed ${px11Met(c).join(', ') || 'the prerequisites'}`))}</div>` : '<div class="text-sm text-slate-500">No Spring 2027 courses with prerequisites are open to you yet.</div>', "Spring '27 courses whose prerequisites you've passed")}
+        ${u.next.length ? sec('Unlocked after this term', `<div class="rounded-2xl border border-slate-200 overflow-hidden">${px11List('nx', u.next, c => px11Row(c, `Opens once you pass ${px11Missing(c).join(', ')}`))}</div>`, `If you pass Plan ${activePlan}. These usually run again next spring.`) : ''}
+        ${u.blocked.length ? `<details class="rounded-2xl border border-slate-200"><summary class="v2-tap cursor-pointer p-3 text-sm font-semibold text-slate-700">Still locked (${u.blocked.length})</summary><div class="border-t border-slate-100">${px11List('bl', u.blocked, c => px11Row(c, `Needs ${px11Missing(c).join(', ') || 'a test or level'}`))}</div></details>` : ''}
+        ${sec('Tick off what you\'ve passed', `<div class="space-y-2">${sems}
+          ${extras.length ? `<details class="rounded-2xl border border-slate-200"><summary class="v2-tap cursor-pointer p-3 font-bold text-slate-800 text-sm">Other courses</summary><div class="border-t border-slate-100 divide-y divide-slate-100">${extras.map(t => box(t.id, t.label)).join('')}</div></details>` : ''}</div>`, 'Ticked courses leave the catalog and count toward your degree')}
+        <details class="rounded-2xl border border-slate-200"><summary class="v2-tap cursor-pointer p-3 text-sm font-semibold text-slate-700">Electives and other courses</summary><div class="p-3 pt-0 v2-mirror">${degreeHtml}</div></details>`;
+    }
+
+    // ---------- gaps and walking between buildings ----------
+    // Walking distance between NU buildings, from room codes (7E.529 = Block 7E, (C3) = C3 building) and the campus layout:
+    // block 1 is 100 m before 2-3, C3 is 50 m past 8-9; blocks face each other in pairs 2-3, 4-5, 6-7, 8-9 (50 m across the spine), pairs are 70 m apart along it,
+    // a block is about 80 m long (6, 8 and 9 about 35 m), the main hall is 100 m past blocks 8-9, halls/ballrooms are 50 m apart.
+    const PX11_PAIR = { 2: 0, 3: 0, 4: 1, 5: 1, 6: 2, 7: 2, 8: 3, 9: 3 };
+    function pxSpot(b) {
+      if (!b || b === 'Online') return null;
+      if (b === 'C3') return { x: 3 * 70 + 50, side: 0, depth: 20, key: b };
+      const m = /^Block (\d+)(E?)/.exec(b);
+      if (m && +m[1] === 1) return { x: -100, side: 0, depth: 40, key: b };
+      if (m && PX11_PAIR[+m[1]] != null) {
+        const n = +m[1], len = [6, 8, 9].includes(n) ? 35 : 80;
+        return { x: PX11_PAIR[n] * 70, side: n % 2 ? 1 : -1, depth: m[2] ? len : len / 2, key: b };
+      }
+      if (/Hall|Ballroom/i.test(b)) return { hall: true, x: 3 * 70 + 100, key: b };
+      return null;
+    }
+    function pxWalkM(a, b) {
+      if (!a || !b || a === 'Online' || b === 'Online') return null;
+      if (a === b) return 30;
+      const p = pxSpot(a), q = pxSpot(b);
+      if (!p || !q) return 300;
+      if (p.hall && q.hall) return 50;
+      const num = s => (/^Block (\d+)/.exec(s.key || '') || [])[1];
+      if (num(p) && num(p) === num(q)) return Math.round(Math.abs(p.depth - q.depth) + 10);
+      const leg = s => s.hall ? 0 : s.depth;
+      const across = !p.hall && !q.hall && p.side && q.side && p.side !== q.side ? 50 : (p.hall || q.hall) ? 0 : p.side !== q.side ? 25 : 0;
+      return Math.round(Math.abs(p.x - q.x) + across + leg(p) + leg(q));
+    }
+    function pxWalk(a, b) {
+      if (!a || !b) return null;
+      if (a === 'Online' || b === 'Online') return 0;
+      if (a === b) return 1;
+      return Math.ceil(pxWalkM(a, b) / 80) + 1; // ~80 m a minute in busy corridors, +1 min for stairs and doors
+    }
+    const PX11_FAR = 5, PX11_LONG = 120;
+    function pxGapDays(reg = getReg()) {
+      const days = ldDayBlocks(reg), out = {};
+      Object.entries(days).forEach(([d, l]) => {
+        // merge a course's back-to-back parts (e.g. lab right after lecture) so we only look at real switches
+        const items = [];
+        l.forEach(b => {
+          const last = items[items.length - 1];
+          if (last && last.cid === b.cid && b.start - last.end <= 0) { last.end = Math.max(last.end, b.end); return; }
+          items.push({ ...b });
+        });
+        const steps = [];
+        for (let i = 1; i < items.length; i++) {
+          const a = items[i - 1], b = items[i], gap = b.start - a.end;
+          if (gap < 0) { steps.push({ a, b, gap, kind: 'clash' }); continue; }
+          const walk = pxWalk(a.bld, b.bld);
+          let kind = 'ok';
+          if (gap >= PX11_LONG) kind = 'long';
+          else if (gap <= 15 && a.bld && b.bld && a.bld !== b.bld) {
+            if (a.bld === 'Online' || b.bld === 'Online') kind = 'online';
+            else if (walk >= PX11_FAR || walk > gap - 2) kind = 'far';
+          }
+          steps.push({ a, b, gap, walk, kind });
+        }
+        out[d] = { items, steps };
+      });
+      return out;
+    }
+    function pxGapHtml(isPreview) {
+      const reg = getReg();
+      if (!Object.keys(reg).length) return '';
+      const days = pxGapDays(reg), names = { M: 'Mon', T: 'Tue', W: 'Wed', R: 'Thu', F: 'Fri' };
+      const all = Object.values(days).flatMap(x => x.steps);
+      const nLong = all.filter(s => s.kind === 'long').length, nFar = all.filter(s => s.kind === 'far').length, nOn = all.filter(s => s.kind === 'online').length;
+      const idle = all.filter(s => s.gap > 0).reduce((a, s) => a + s.gap, 0);
+      if (!Object.values(days).some(x => x.items.length)) return '';
+      const place = b => b.bld || 'room TBA';
+      const step = s => {
+        if (s.kind === 'clash') return `<div class="text-xs font-semibold text-rose-700 pl-3">⚠ ${esc(s.a.cid)} and ${esc(s.b.cid)} overlap</div>`;
+        const map = {
+          long: ['⌛', `${fmtGap(s.gap)} break`, 'text-amber-800 font-semibold', `${fmtMin(s.a.end)}–${fmtMin(s.b.start)}`],
+          far: ['🏃', `${fmtGap(s.gap)} to get from ${esc(place(s.a))} to ${esc(place(s.b))}`, 'text-rose-700 font-semibold', `about ${pxWalkM(s.a.bld, s.b.bld)} m, ${s.walk} min walk`],
+          online: ['💻', `${fmtGap(s.gap)} between ${s.a.bld === 'Online' ? 'online class and campus' : 'campus and online class'}`, 'text-sky-700 font-semibold', 'find a quiet spot with Wi-Fi'],
+          ok: ['·', s.gap ? `${fmtGap(s.gap)} break${s.a.bld && s.b.bld && s.a.bld !== s.b.bld && s.a.bld !== 'Online' && s.b.bld !== 'Online' ? `, ${esc(place(s.a))} → ${esc(place(s.b))}` : ''}` : 'back to back, same place', 'text-slate-500', '']
+        }[s.kind];
+        return `<div class="flex items-baseline gap-2 pl-3 text-xs ${map[2]}"><span class="w-4 shrink-0 text-center">${map[0]}</span><span class="flex-1 min-w-0">${map[1]}${map[3] ? ` <span class="font-normal opacity-80">· ${map[3]}</span>` : ''}</span></div>`;
+      };
+      const dayHtml = (d, x) => {
+        if (!x.items.length) return `<div class="flex items-center gap-2 py-2"><span class="w-9 font-bold text-slate-800 text-sm">${names[d]}</span><span class="text-xs font-semibold text-emerald-700">Free day</span></div>`;
+        const flag = x.steps.some(s => s.kind !== 'ok');
+        return `<div class="py-2 space-y-1"><div class="flex items-baseline gap-2"><span class="w-9 font-bold text-slate-800 text-sm">${names[d]}</span><span class="text-xs text-slate-500">${fmtMin(x.items[0].start)}–${fmtMin(Math.max(...x.items.map(b => b.end)))} · ${x.items.length} class${x.items.length > 1 ? 'es' : ''}</span>${flag ? '' : '<span class="ml-auto text-xs text-emerald-700">✓</span>'}</div>
+          ${x.items.map((b, i) => `${i ? step(x.steps[i - 1]) : ''}<div class="flex items-baseline gap-2 text-sm"><span class="w-12 shrink-0 font-mono text-xs text-slate-500">${fmtMin(b.start)}</span><span class="font-semibold text-slate-800">${esc(b.cid)}</span><span class="text-xs text-slate-500 truncate">${esc(b.sid)} · ${esc(place(b))}</span></div>`).join('')}</div>`;
+      };
+      const chip = (n, label, cls) => `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${n ? cls : 'bg-slate-100 text-slate-500'}">${n} ${label}</span>`;
+      const anyFlag = nLong + nFar + nOn;
+      const open = !isPreview && (px11GapOpen == null ? !!anyFlag : px11GapOpen);
+      return `<details class="mt-3 rounded-3xl bg-white border border-slate-200 overflow-hidden" ${open ? 'open' : ''} ontoggle="${isPreview ? '' : 'px11GapOpen=this.open'}">
+        <summary class="v2-tap cursor-pointer px-4 py-3 flex flex-wrap items-center gap-2"><span class="font-extrabold text-slate-900 mr-auto">Gaps &amp; walking</span>
+          ${chip(nLong, `long break${nLong === 1 ? '' : 's'}`, 'bg-amber-100 text-amber-800')}${chip(nFar, `far walk${nFar === 1 ? '' : 's'}`, 'bg-rose-100 text-rose-700')}${nOn ? chip(nOn, `online switch${nOn === 1 ? '' : 'es'}`, 'bg-sky-100 text-sky-700') : ''}</summary>
+        <div class="px-4 pb-3 border-t border-slate-100 divide-y divide-slate-100">${Object.keys(names).map(d => dayHtml(d, days[d])).join('')}</div>
+        <div class="px-4 pb-3 text-[11px] text-slate-400">${fmtGap(idle)} of gaps a week. Long break = ${PX11_LONG / 60}h or more. Far walk = a short break and ${PX11_FAR}+ minutes of walking (about 300 m or more). Buildings come from room codes; distances use the campus layout and assume about 80 m a minute plus a minute for stairs.</div>
+      </details>`;
+    }
+    let px11GapOpen = null;
+    const _px11Week = v2WeekHtml;
+    v2WeekHtml = function (compact, preview) { const h = _px11Week(compact, preview); return preview ? h : h + pxGapHtml(false); };
+
+    // ---------- hook new sheets into the new interface ----------
+    const _px11MeHtml = v2MeHtml;
+    v2MeHtml = function () {
+      const k = v2.me;
+      if (k !== 'share' && k !== 'import' && k !== 'progress') return _px11MeHtml();
+      const title = { share: `Share Plan ${activePlan}`, import: 'Shared schedule', progress: 'Degree progress' }[k];
+      const close = k === 'import' ? 'px11Dismiss()' : 'v2Close()';
+      const body = k === 'share' ? pxShareBody() : k === 'import' ? pxImportBody() : pxProgBody();
+      return `<div class="flex items-center gap-3 p-4 pb-3 border-b border-slate-100" data-v2-drag><h2 class="flex-1 text-xl font-extrabold text-slate-900">${title}</h2>
+          <button onclick="${close}" aria-label="Close" class="v2-tap w-10 h-10 rounded-full bg-slate-100 text-slate-600 text-lg font-bold">✕</button></div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-4" style="padding-bottom:max(1rem, env(safe-area-inset-bottom))">${body}</div>`;
+    };
+    const _px11RenderAll = renderAll;
+    let px11HashDone = false;
+    renderAll = function () {
+      _px11RenderAll();
+      if (!px11HashDone) { px11HashDone = true; try { px11CheckHash(); } catch (e) { console.error(e); } }
+    };
+    const _px11Close = v2Close;
+    v2Close = function () { if (v2.me === 'import') { px11Incoming = null; px11ClearHash(); } _px11Close(); };
 
     // ==================== VERIFIED SPRING 2027 COURSE DATA ====================
     // Merged multi-component courses (ROBT 206, PHYS 162, BUS 101, ECON 101) appear ONCE in the catalog.
@@ -5146,7 +5621,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
                 "time": "13:00-13:50"
               }
             ],
-            "cap": 16,
+            "cap": 0,
             "inst": "Raushan Myrzabekova",
             "room": "8.141"
           },
@@ -5724,18 +6199,6 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
             "room": "Blue Hall"
           },
           {
-            "id": "4L",
-            "times": [
-              {
-                "days": "TR",
-                "time": "16:30-17:45"
-              }
-            ],
-            "cap": 75,
-            "inst": "yingqiu Xie",
-            "room": "Green Hall"
-          },
-          {
             "id": "1L",
             "times": [
               {
@@ -5780,7 +6243,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
                 "time": "12:00-13:15"
               }
             ],
-            "cap": 90,
+            "cap": 150,
             "inst": "George Mathews",
             "room": "Red Hall 1022 (C3)"
           }
@@ -5832,18 +6295,6 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
             "cap": 60,
             "inst": "Aisulu Zhanbossinova",
             "room": "7.105"
-          },
-          {
-            "id": "3L",
-            "times": [
-              {
-                "days": "TR",
-                "time": "09:00-10:15"
-              }
-            ],
-            "cap": 40,
-            "inst": "Akmaral Suleimenova",
-            "room": "7E.222"
           }
         ]
       }
@@ -6608,7 +7059,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
     "sections": [
      {
       "id": "1S",
-      "cap": 30,
+      "cap": 0,
       "times": [
        {
         "days": "MWF",
@@ -6632,7 +7083,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
      },
      {
       "id": "3S",
-      "cap": 30,
+      "cap": 0,
       "times": [
        {
         "days": "MWF",
@@ -6840,14 +7291,9 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
      {
       "id": "1L",
       "cap": 30,
-      "times": [
-       {
-        "days": "TR",
-        "time": "18:00-19:15"
-       }
-      ],
+      "times": [{"days": "TR", "time": "16:30-17:45"}],
       "inst": "Kulyan Kopesh",
-      "room": "8.105"
+      "room": "8.302"
      }
     ]
    }
@@ -7180,7 +7626,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
        }
       ],
       "inst": "Zeinep Zhumatayeva",
-      "room": "7E.125/2"
+      "room": "7E.125/1"
      }
     ]
    }
@@ -7211,7 +7657,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
     "sections": [
      {
       "id": "1L",
-      "cap": 30,
+      "cap": 0,
       "times": [
        {
         "days": "MWF",
@@ -7223,7 +7669,7 @@ html.px-dark .border-l-transparent{border-left-color:transparent !important}
      },
      {
       "id": "2L",
-      "cap": 30,
+      "cap": 0,
       "times": [
        {
         "days": "MWF",
